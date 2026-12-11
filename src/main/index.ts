@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { DatabaseManager } from '../database/connection';
 import { registerIpcHandlers } from './ipc';
+import { initializeDatabase } from '../database/initialize';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -46,6 +47,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  initializeDatabase();
   // Register secure validated IPC handlers
   registerIpcHandlers();
 

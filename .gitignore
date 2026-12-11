@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-electron/
+backups/
+backup/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+receipts/
+playwright-report/
+test-results/
+coverage/
+*.log
+

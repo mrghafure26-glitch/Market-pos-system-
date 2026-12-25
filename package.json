@@ -90,10 +90,10 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Market POS System",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "${productName}-Setup-${version}-x64.${ext}"
+      "artifactName": "Market-POS-System-Setup-${version}-x64.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-${version}-portable-x64.${ext}"
+      "artifactName": "Market-POS-System-${version}-portable-x64.${ext}"
     },
     "publish": [
       {

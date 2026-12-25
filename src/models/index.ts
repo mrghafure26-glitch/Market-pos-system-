@@ -17,6 +17,7 @@ export interface Product {
   name: string;
   barcode: string;
   price: number;
+  cost_price?: number;
   quantity: number;
   category: string;
 }
@@ -37,6 +38,7 @@ export interface SaleItem {
   product_name: string;
   quantity: number;
   unit_price: number;
+  cost_price?: number;
   total_price: number;
 }
 

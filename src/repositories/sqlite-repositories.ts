@@ -92,18 +92,43 @@ export class SqliteProductRepository implements IProductRepository {
     return !!row;
   }
 
-  create(name: string, barcode: string, price: number, quantity: number, category: string): number {
+  create(
+    name: string,
+    barcode: string,
+    price: number,
+    quantity: number,
+    category: string,
+    costPrice = 0
+  ): number {
     const db = getDb();
     const info = db
-      .prepare('INSERT INTO products (name, barcode, price, quantity, category) VALUES (?, ?, ?, ?, ?)')
-      .run(name, barcode, price, quantity, category);
+      .prepare('INSERT INTO products (name, barcode, price, cost_price, quantity, category) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(name, barcode, price, costPrice, quantity, category);
     return Number(info.lastInsertRowid);
   }
 
-  update(id: number, name: string, barcode: string, price: number, quantity: number, category: string): void {
+  update(
+    id: number,
+    name: string,
+    barcode: string,
+    price: number,
+    quantity: number,
+    category: string,
+    costPrice = 0
+  ): void {
     const db = getDb();
-    db.prepare('UPDATE products SET name = ?, barcode = ?, price = ?, quantity = ?, category = ? WHERE id = ?')
-      .run(name, barcode, price, quantity, category, id);
+    db.prepare('UPDATE products SET name = ?, barcode = ?, price = ?, cost_price = ?, quantity = ?, category = ? WHERE id = ?')
+      .run(name, barcode, price, costPrice, quantity, category, id);
+  }
+
+  restock(id: number, addedQty: number, newCostPrice?: number): Product | null {
+    const db = getDb();
+    const costParam = newCostPrice !== undefined ? newCostPrice : null;
+    const info = db
+      .prepare('UPDATE products SET quantity = quantity + ?, cost_price = COALESCE(?, cost_price) WHERE id = ?')
+      .run(addedQty, costParam, id);
+    if (info.changes === 0) return null;
+    return this.findById(id);
   }
 
   delete(id: number): void {
@@ -146,12 +171,13 @@ export class SqliteSaleRepository implements ISaleRepository {
     productName: string,
     quantity: number,
     unitPrice: number,
-    totalPrice: number
+    totalPrice: number,
+    costPrice = 0
   ): void {
     const db = getDb();
     db.prepare(
-      'INSERT INTO sale_items (sale_id, product_id, product_name, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(saleId, productId, productName, quantity, unitPrice, totalPrice);
+      'INSERT INTO sale_items (sale_id, product_id, product_name, quantity, unit_price, cost_price, total_price) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(saleId, productId, productName, quantity, unitPrice, costPrice, totalPrice);
   }
 
   decrementProductStock(productId: number, quantity: number): void {

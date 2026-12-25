@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC_CHANNELS } from '../shared/ipc-channels';
-import type { PosApi } from '../shared/api';
+import type { PosApi, UpdaterStatusPayload } from '../shared/api';
 
 const posApi: PosApi = {
   // Auth
@@ -16,6 +16,7 @@ const posApi: PosApi = {
   deleteProduct: (id) => ipcRenderer.invoke(IPC_CHANNELS.PRODUCTS_DELETE, id),
   checkBarcodeExists: (barcode, excludeId) => ipcRenderer.invoke(IPC_CHANNELS.PRODUCTS_CHECK_BARCODE, { barcode, excludeId }),
   getProductsStats: () => ipcRenderer.invoke(IPC_CHANNELS.PRODUCTS_GET_STATS),
+  restockProduct: (input) => ipcRenderer.invoke(IPC_CHANNELS.PRODUCTS_RESTOCK, input),
 
   // Sales
   processSale: (input) => ipcRenderer.invoke(IPC_CHANNELS.SALES_PROCESS, input),
@@ -59,13 +60,41 @@ const posApi: PosApi = {
   getSalesByCategory: (startDate, endDate) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_CATEGORY_STATS, { startDate, endDate }),
   getSalesStats: (startDate, endDate) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_SALES_STATS, { startDate, endDate }),
   getReturnsStats: (startDate, endDate) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_RETURNS_STATS, { startDate, endDate }),
+  getProfitAnalytics: (range) => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_GET_PROFIT_ANALYTICS, range),
 
   // Settings
   changePassword: (input) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHANGE_PASSWORD, input),
   backupDatabase: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_BACKUP_DB),
   vacuumDatabase: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_VACUUM_DB),
   getDatabaseInfo: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_DB_INFO),
+  exportDatabase: () => ipcRenderer.invoke(IPC_CHANNELS.DB_EXPORT),
+  importDatabase: () => ipcRenderer.invoke(IPC_CHANNELS.DB_IMPORT),
+  relaunchApp: () => ipcRenderer.invoke(IPC_CHANNELS.DB_RELAUNCH),
 };
 
 // Safely expose to renderer without leaking Node.js primitives
 contextBridge.exposeInMainWorld('posApi', posApi);
+
+// Optional silent printing bridge for packaged Electron POS
+contextBridge.exposeInMainWorld('electronPrint', {
+  getPrinters: () => ipcRenderer.invoke('pos:get-printers'),
+  printSilent: (options?: { silent?: boolean; deviceName?: string }) =>
+    ipcRenderer.invoke('pos:print-silent', options),
+});
+
+// Auto-updater bridge (NSIS installed builds)
+contextBridge.exposeInMainWorld('electronUpdater', {
+  getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_INFO),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
+  downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_DOWNLOAD),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL),
+  onStatus: (callback: (payload: UpdaterStatusPayload) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: UpdaterStatusPayload) => {
+      callback(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.UPDATER_STATUS, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.UPDATER_STATUS, listener);
+    };
+  },
+});

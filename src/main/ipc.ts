@@ -1,9 +1,11 @@
-import { ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'path';
+import { exportDatabaseToFile, importDatabaseFromFile } from '../database';
 import { IPC_CHANNELS } from '../shared/ipc-channels';
 import {
   LoginSchema,
   ProductInputSchema,
+  RestockProductSchema,
   ProcessSaleSchema,
   RefundSaleSchema,
   ProcessReturnSchema,
@@ -77,7 +79,8 @@ export function registerIpcHandlers(): void {
         parse.data.barcode,
         parse.data.price,
         parse.data.quantity,
-        parse.data.category
+        parse.data.category,
+        parse.data.cost_price
       );
       return { success: true, id };
     } catch (err: any) {
@@ -100,7 +103,8 @@ export function registerIpcHandlers(): void {
         parse.data.barcode,
         parse.data.price,
         parse.data.quantity,
-        parse.data.category
+        parse.data.category,
+        parse.data.cost_price
       );
       return { success: true };
     } catch (err: any) {
@@ -123,6 +127,26 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.PRODUCTS_GET_STATS, async () => {
     return productRepository.getStats();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PRODUCTS_RESTOCK, async (_event, rawInput) => {
+    const parse = RestockProductSchema.safeParse(rawInput);
+    if (!parse.success) {
+      return { success: false, error: parse.error.errors[0]?.message };
+    }
+    try {
+      const updated = productRepository.restock(
+        parse.data.id,
+        parse.data.addedQty,
+        parse.data.newCostPrice
+      );
+      if (!updated) {
+        return { success: false, error: 'هەڵە: بەرهەم نەدۆزرایەوە' };
+      }
+      return { success: true, product: updated };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
   });
 
   // -------------------------------------------------------------
@@ -371,6 +395,10 @@ export function registerIpcHandlers(): void {
     return returnRepository.getReturnsSummary(startDate, endDate);
   });
 
+  ipcMain.handle(IPC_CHANNELS.REPORTS_GET_PROFIT_ANALYTICS, async (_event, range: 'daily' | 'weekly' | 'monthly' = 'daily') => {
+    return reportService.getProfitAnalytics(range);
+  });
+
   // -------------------------------------------------------------
   // Settings & Maintenance
   // -------------------------------------------------------------
@@ -392,5 +420,64 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_DB_INFO, async () => {
     return maintenanceService.getDatabaseInfo();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.DB_EXPORT, async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const d = new Date();
+    const defaultName = `market-pos-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`;
+
+    let result: Electron.SaveDialogReturnValue;
+    try {
+      result = await dialog.showSaveDialog(win as BrowserWindow, {
+        title: 'هەناردەکردنی بنکەی دراوە (Export SQLite Database)',
+        defaultPath: path.join(app.getPath('documents'), defaultName),
+        filters: [{ name: 'SQLite Database', extensions: ['db', 'sqlite'] }],
+      });
+    } finally {
+      if (win && !win.isDestroyed()) {
+        win.focus();
+        win.webContents.focus();
+      }
+    }
+
+    if (result.canceled || !result.filePath) {
+      return { success: false, canceled: true };
+    }
+
+    return exportDatabaseToFile(result.filePath);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.DB_IMPORT, async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+    let result: Electron.OpenDialogReturnValue;
+    try {
+      result = await dialog.showOpenDialog(win as BrowserWindow, {
+        title: 'هاوردەکردنی بنکەی دراوە (Import SQLite Database)',
+        properties: ['openFile'],
+        filters: [{ name: 'SQLite Database', extensions: ['db', 'sqlite'] }],
+      });
+    } finally {
+      if (win && !win.isDestroyed()) {
+        win.focus();
+        win.webContents.focus();
+      }
+    }
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return { success: false, canceled: true };
+    }
+
+    const safetyBackupDir = app.isPackaged
+      ? path.join(app.getPath('userData'), 'backups')
+      : path.resolve(process.cwd(), 'backups');
+
+    return importDatabaseFromFile(result.filePaths[0], safetyBackupDir);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.DB_RELAUNCH, async () => {
+    app.relaunch();
+    app.exit(0);
   });
 }

@@ -30,6 +30,7 @@ export const Products: React.FC = () => {
     name: '',
     barcode: '',
     price: '',
+    cost_price: '',
     quantity: '',
     category: 'خواردن',
   });
@@ -39,6 +40,15 @@ export const Products: React.FC = () => {
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Restock modal
+  const [isRestockOpen, setIsRestockOpen] = useState(false);
+  const [restockSearch, setRestockSearch] = useState('');
+  const [restockTarget, setRestockTarget] = useState<Product | null>(null);
+  const [restockQty, setRestockQty] = useState('');
+  const [restockCostPrice, setRestockCostPrice] = useState('');
+  const [restockError, setRestockError] = useState('');
+  const [isRestocking, setIsRestocking] = useState(false);
 
   useEffect(() => {
     loadProducts();
@@ -82,6 +92,7 @@ export const Products: React.FC = () => {
       name: '',
       barcode: '',
       price: '',
+      cost_price: '0',
       quantity: '0',
       category: 'خواردن',
     });
@@ -95,6 +106,7 @@ export const Products: React.FC = () => {
       name: p.name,
       barcode: p.barcode,
       price: String(p.price),
+      cost_price: String(p.cost_price ?? 0),
       quantity: String(p.quantity),
       category: p.category,
     });
@@ -110,6 +122,8 @@ export const Products: React.FC = () => {
     const barcode = formData.barcode.trim();
     const cleanPrice = formData.price.replace(/[,\u066C]/g, '').trim();
     const priceNum = parseFloat(cleanPrice);
+    const cleanCostPrice = formData.cost_price.replace(/[,\u066C]/g, '').trim();
+    const costPriceNum = cleanCostPrice === '' ? 0 : parseFloat(cleanCostPrice);
     const qtyNum = parseInt(formData.quantity.trim(), 10);
 
     if (!name) {
@@ -124,6 +138,10 @@ export const Products: React.FC = () => {
       setFormError('هەڵە: تکایە نرخێکی دروست بنووسە');
       return;
     }
+    if (isNaN(costPriceNum) || costPriceNum < 0) {
+      setFormError('هەڵە: نرخی جوملە / کڕین نابێت کەمتر بێت لە ٠');
+      return;
+    }
     if (isNaN(qtyNum) || qtyNum < 0) {
       setFormError('هەڵە: بڕ دەبێت ژمارەیەکی پۆزەتیڤ بێت');
       return;
@@ -135,6 +153,7 @@ export const Products: React.FC = () => {
         name,
         barcode,
         price: priceNum,
+        cost_price: costPriceNum,
         quantity: qtyNum,
         category: formData.category as any,
       };
@@ -184,6 +203,98 @@ export const Products: React.FC = () => {
     return products.filter((p) => p.quantity < 10).length;
   }, [products]);
 
+  const restockCandidates = useMemo(() => {
+    const q = restockSearch.trim().toLowerCase();
+    if (!q) return products.slice(0, 8);
+    return products
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.barcode.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [products, restockSearch]);
+
+  const openRestockModal = (preselected?: Product) => {
+    setRestockError('');
+    setRestockQty('');
+    if (preselected) {
+      setRestockTarget(preselected);
+      setRestockSearch(preselected.barcode);
+      setRestockCostPrice(
+        preselected.cost_price !== undefined ? String(preselected.cost_price) : ''
+      );
+    } else {
+      setRestockTarget(null);
+      setRestockSearch('');
+      setRestockCostPrice('');
+    }
+    setIsRestockOpen(true);
+  };
+
+  const handleSelectRestockProduct = (p: Product) => {
+    setRestockTarget(p);
+    setRestockCostPrice(p.cost_price !== undefined ? String(p.cost_price) : '');
+    setRestockError('');
+  };
+
+  const handleRestockSearchChange = (value: string) => {
+    setRestockSearch(value);
+    const trimmed = value.trim();
+    if (trimmed) {
+      const exactBarcode = products.find((p) => p.barcode === trimmed);
+      if (exactBarcode) {
+        handleSelectRestockProduct(exactBarcode);
+      }
+    }
+  };
+
+  const handleRestockSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRestockError('');
+
+    if (!restockTarget) {
+      setRestockError('هەڵە: تکایە سەرەتا بەرهەمێک هەڵبژێرە');
+      return;
+    }
+
+    const addedNum = parseInt(restockQty.trim(), 10);
+    if (isNaN(addedNum) || addedNum <= 0) {
+      setRestockError('هەڵە: بڕی زیادکراو دەبێت لە ٠ زیاتر بێت');
+      return;
+    }
+
+    const cleanCost = restockCostPrice.replace(/[,\u066C]/g, '').trim();
+    let newCostPrice: number | undefined;
+    if (cleanCost !== '') {
+      const parsedCost = parseFloat(cleanCost);
+      if (isNaN(parsedCost) || parsedCost < 0) {
+        setRestockError('هەڵە: نرخی جوملە / کڕین نابێت کەمتر بێت لە ٠');
+        return;
+      }
+      newCostPrice = parsedCost;
+    }
+
+    try {
+      setIsRestocking(true);
+      const res = await window.posApi.restockProduct({
+        id: restockTarget.id,
+        addedQty: addedNum,
+        newCostPrice,
+      });
+      if (!res.success) {
+        setRestockError(res.error || 'نەتوانرا بڕی کۆگا زیاد بکرێت');
+        return;
+      }
+      setIsRestockOpen(false);
+      await loadProducts();
+    } catch (err: any) {
+      setRestockError(err?.message || 'هەڵەیەک ڕوویدا');
+    } finally {
+      setIsRestocking(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -201,6 +312,13 @@ export const Products: React.FC = () => {
               icon="🔄"
             >
               نوێکردنەوە
+            </NeoButton>
+            <NeoButton
+              variant="secondary"
+              onClick={() => openRestockModal()}
+              icon="📥"
+            >
+              زیادکردن بۆ کۆگا
             </NeoButton>
             <NeoButton
               variant="primary"
@@ -341,7 +459,16 @@ export const Products: React.FC = () => {
                         )}
                       </td>
                       <td>
-                        <div className="flex items-center justify-center gap-2">
+                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                          <NeoButton
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openRestockModal(p)}
+                            title="زیادکردن بۆ کۆگا"
+                            className="text-success hover:text-success-hover font-black"
+                          >
+                            +
+                          </NeoButton>
                           <NeoButton
                             variant="secondary"
                             size="sm"
@@ -452,14 +579,62 @@ export const Products: React.FC = () => {
             className="font-mono"
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <NeoInput
               label="نرخی فرۆشتن (دینار) *"
               placeholder="نموونە: 3500"
               value={formData.price}
               onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-              className="font-bold"
+              className="font-bold tabular-nums"
             />
+            <NeoInput
+              label="نرخی جوملە / کڕین (دینار)"
+              placeholder="نموونە: 2500"
+              value={formData.cost_price}
+              onChange={(e) => setFormData({ ...formData, cost_price: e.target.value })}
+              className="font-bold tabular-nums"
+            />
+          </div>
+
+          {(() => {
+            const sellVal = parseFloat(formData.price.replace(/[,\u066C]/g, '').trim());
+            const costVal = parseFloat(formData.cost_price.replace(/[,\u066C]/g, '').trim() || '0');
+            const validSell = Number.isFinite(sellVal) && sellVal > 0;
+            const validCost = Number.isFinite(costVal) && costVal >= 0;
+            const unitProfit = validSell && validCost ? sellVal - costVal : 0;
+            const unitMargin =
+              validSell && validCost && sellVal > 0
+                ? Number(((unitProfit / sellVal) * 100).toFixed(1))
+                : 0;
+
+            return (
+              <div className="p-3 rounded-xl neo-card-inset flex items-center justify-between gap-3 text-xs">
+                <div>
+                  <span className="text-secondary font-semibold">قازانجی هەر دانەیەک: </span>
+                  <span
+                    className={`font-black tabular-nums ${
+                      unitProfit >= 0 ? 'text-success' : 'text-danger'
+                    }`}
+                  >
+                    {formatDinar(unitProfit)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-secondary font-semibold">ڕێژەی قازانج: </span>
+                  <span
+                    className={`font-black tabular-nums ${
+                      unitMargin >= 0 ? 'text-text' : 'text-danger'
+                    }`}
+                    dir="ltr"
+                  >
+                    {unitMargin}%
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <NeoInput
               label="بڕی ماوە لە کۆگا *"
               placeholder="نموونە: 50"
@@ -467,15 +642,150 @@ export const Products: React.FC = () => {
               min="0"
               value={formData.quantity}
               onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+              className="tabular-nums"
+            />
+            <NeoSelect
+              label="پۆل (جۆری بەرهەم)"
+              value={formData.category}
+              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+              options={CATEGORIES.map((c) => ({ value: c, label: c }))}
             />
           </div>
+        </form>
+      </NeoModal>
 
-          <NeoSelect
-            label="پۆل (جۆری بەرهەم)"
-            value={formData.category}
-            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+      {/* Restock Existing Product Modal */}
+      <NeoModal
+        isOpen={isRestockOpen}
+        onClose={() => !isRestocking && setIsRestockOpen(false)}
+        title="زیادکردن بۆ کۆگا (Restock)"
+        icon="📥"
+        footer={
+          <>
+            <NeoButton
+              variant="secondary"
+              onClick={() => setIsRestockOpen(false)}
+              disabled={isRestocking}
+            >
+              پاشگەزبوونەوە
+            </NeoButton>
+            <NeoButton
+              variant="primary"
+              onClick={handleRestockSubmit}
+              loading={isRestocking}
+            >
+              زیادکردن بۆ کۆگا
+            </NeoButton>
+          </>
+        }
+      >
+        <form onSubmit={handleRestockSubmit} className="space-y-4">
+          {restockError && (
+            <div className="p-3 rounded-xl bg-danger-soft border border-danger text-danger font-bold text-xs">
+              {restockError}
+            </div>
+          )}
+
+          <NeoInput
+            label="گەڕان بەپێی ناو یان سکانی بارکۆد"
+            placeholder="ناوی بەرهەم یان بارکۆد بنووسە..."
+            value={restockSearch}
+            onChange={(e) => handleRestockSearchChange(e.target.value)}
+            autoFocus
           />
+
+          {/* Matching existing products */}
+          <div className="max-h-40 overflow-y-auto rounded-xl border border-border divide-y divide-border bg-surface">
+            {restockCandidates.length > 0 ? (
+              restockCandidates.map((item) => {
+                const isSelected = restockTarget?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectRestockProduct(item)}
+                    className={`w-full text-right px-3 py-2 text-xs flex items-center justify-between gap-2 transition-all ${
+                      isSelected
+                        ? 'bg-primary text-white font-bold'
+                        : 'hover:bg-surface-hover text-text'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-bold">{item.name}</div>
+                      <div
+                        className={`font-mono text-[10px] ${
+                          isSelected ? 'text-white/80' : 'text-secondary'
+                        }`}
+                      >
+                        {item.barcode}
+                      </div>
+                    </div>
+                    <span className="tabular-nums font-black flex-shrink-0">
+                      {item.quantity} دانە
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="p-3 text-center text-xs text-muted font-semibold">
+                هیچ بەرهەمێک نەدۆزرایەوە
+              </div>
+            )}
+          </div>
+
+          {restockTarget && (
+            <>
+              <div className="p-3.5 rounded-xl dark-summary-card flex items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="font-bold text-white">{restockTarget.name}</div>
+                  <div className="font-mono text-[11px]" style={{ color: '#CBD5E1' }}>
+                    {restockTarget.barcode}
+                  </div>
+                </div>
+                <div className="text-left">
+                  <div style={{ color: '#CBD5E1' }}>بڕی ئێستا</div>
+                  <div className="text-base font-black text-white tabular-nums">
+                    {restockTarget.quantity} دانە
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <NeoInput
+                  label="بڕی زیادکراو *"
+                  placeholder="نموونە: 24"
+                  type="number"
+                  min="1"
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  className="font-bold tabular-nums"
+                />
+                <NeoInput
+                  label="نرخی جوملە / کڕینی نوێ (ئارەزوومەندانە)"
+                  placeholder="نموونە: 2500"
+                  value={restockCostPrice}
+                  onChange={(e) => setRestockCostPrice(e.target.value)}
+                  className="font-bold tabular-nums"
+                />
+              </div>
+
+              {(() => {
+                const parsedAdd = parseInt(restockQty.trim(), 10);
+                const validAdd = !isNaN(parsedAdd) && parsedAdd > 0 ? parsedAdd : 0;
+                const newTotalStock = restockTarget.quantity + validAdd;
+                return (
+                  <div className="p-3 rounded-xl neo-card-inset flex items-center justify-between text-xs">
+                    <span className="font-semibold text-secondary">
+                      کۆی گشتی نوێ لە کۆگا (دوای زیادکردن):
+                    </span>
+                    <span className="font-black text-success text-sm tabular-nums">
+                      {newTotalStock} دانە
+                    </span>
+                  </div>
+                );
+              })()}
+            </>
+          )}
         </form>
       </NeoModal>
 

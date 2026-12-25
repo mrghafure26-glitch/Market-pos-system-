@@ -165,14 +165,14 @@ export const Returns: React.FC = () => {
           <h3 className="font-black text-base text-text">دۆزینەوەی وەسڵ بۆ گەڕاندنەوە</h3>
         </div>
 
-        <form onSubmit={handleLookupSale} className="flex gap-3 max-w-md">
+        <form onSubmit={handleLookupSale} className="flex flex-col sm:flex-row gap-3 max-w-md">
           <input
             type="number"
             min="1"
             placeholder="ژمارەی وەسڵ بنووسە (نموونە: 5)..."
             value={saleIdInput}
             onChange={(e) => setSaleIdInput(e.target.value)}
-            className="neo-input flex-1 text-left font-mono py-2 text-sm"
+            className="neo-input flex-1 text-left font-mono text-sm"
           />
           <NeoButton
             type="submit"

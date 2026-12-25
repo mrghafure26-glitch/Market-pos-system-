@@ -192,28 +192,28 @@ export const SalesHistory: React.FC = () => {
 
         <NeoCard className="p-3.5" variant="raised-sm">
           <div className="text-[11px] font-bold text-secondary">کاشی (نەقد)</div>
-          <div className="text-sm sm:text-base font-black text-success mt-1 truncate">
+          <div className="text-sm sm:text-base font-black text-success mt-1 truncate tabular-nums">
             {formatDinar(summary.cash_total)}
           </div>
         </NeoCard>
 
         <NeoCard className="p-3.5" variant="raised-sm">
           <div className="text-[11px] font-bold text-secondary">کارت</div>
-          <div className="text-sm sm:text-base font-black text-[#2563EB] mt-1 truncate">
+          <div className="text-sm sm:text-base font-black text-text mt-1 truncate tabular-nums">
             {formatDinar(summary.card_total)}
           </div>
         </NeoCard>
 
         <NeoCard className="p-3.5" variant="raised-sm">
           <div className="text-[11px] font-bold text-secondary">گەڕاوەتەوە</div>
-          <div className="text-sm sm:text-base font-black text-danger mt-1 truncate">
+          <div className="text-sm sm:text-base font-black text-danger mt-1 truncate tabular-nums">
             {formatDinar(summary.refunded_total)}
           </div>
         </NeoCard>
 
         <NeoCard className="p-3.5" variant="raised-sm">
           <div className="text-[11px] font-bold text-secondary">ناوەندی وەسڵ</div>
-          <div className="text-sm sm:text-base font-black text-warning mt-1 truncate">
+          <div className="text-sm sm:text-base font-black text-warning mt-1 truncate tabular-nums">
             {formatDinar(summary.avg_sale)}
           </div>
         </NeoCard>

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { getDb } from '../database/connection';
+import { DatabaseManager, getDb } from '../database/connection';
 import {
   userRepository,
   productRepository,
@@ -41,10 +41,14 @@ export class AuthService implements IAuthService {
     try {
       const user = userRepository.findByUsername(input.username);
       if (!user) {
+        console.warn(
+          `[Auth] Login failed: user "${input.username}" not found (total users in DB: ${userRepository.countUsers()}).`
+        );
         return { success: false, error: 'ناوی بەکارهێنەر یان وشەی نهێنی هەڵەیە!' };
       }
       const hashed = this.hashPassword(input.password);
       if (user.password !== hashed) {
+        console.warn(`[Auth] Login failed: password hash mismatch for user "${input.username}".`);
         return { success: false, error: 'ناوی بەکارهێنەر یان وشەی نهێنی هەڵەیە!' };
       }
       const safeUser: SafeUser = {
@@ -53,8 +57,10 @@ export class AuthService implements IAuthService {
         role: user.role,
         full_name: user.full_name,
       };
+      console.info(`[Auth] Login succeeded for user "${user.username}" (role: ${user.role}).`);
       return { success: true, user: safeUser };
     } catch (err: any) {
+      console.error('[Auth] Login error during database lookup:', err?.message || err);
       return { success: false, error: err.message || 'هەڵەیەک ڕوویدا لە کاتی چوونەژوورەوە' };
     }
   }
@@ -73,7 +79,8 @@ export class SaleService implements ISaleService {
         const total = input.cart_items.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const now = formatDate();
 
-        // 1. Check stock for all items first
+        // 1. Check stock for all items first and snapshot cost_price
+        const productCostMap = new Map<number, number>();
         for (const item of input.cart_items) {
           const product = productRepository.findById(item.product_id);
           if (!product) {
@@ -84,6 +91,7 @@ export class SaleService implements ISaleService {
               `بڕی کافی نییە بۆ: ${item.name} (لە کۆگا: ${product.quantity}, داواکراو: ${item.quantity})`
             );
           }
+          productCostMap.set(item.product_id, Number(product.cost_price ?? 0));
         }
 
         // 2. Insert sale record
@@ -97,7 +105,8 @@ export class SaleService implements ISaleService {
             item.name,
             item.quantity,
             item.price,
-            item.price * item.quantity
+            item.price * item.quantity,
+            productCostMap.get(item.product_id) ?? 0
           );
           saleRepository.decrementProductStock(item.product_id, item.quantity);
         }
@@ -472,6 +481,90 @@ export class ReportService implements IReportService {
     }));
   }
 
+  async getProfitAnalytics(range: 'daily' | 'weekly' | 'monthly' = 'daily'): Promise<{
+    summary: { totalRevenue: number; totalCost: number; netProfit: number; marginPercent: number };
+    series: Array<{ label: string; revenue: number; cost: number; profit: number; margin: number }>;
+  }> {
+    const db = getDb();
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const formatStart = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 00:00:00`;
+
+    let startDateStr: string;
+    let groupExpr: string;
+    if (range === 'weekly') {
+      const d = new Date(now);
+      d.setDate(now.getDate() - 56);
+      startDateStr = formatStart(d);
+      groupExpr = "strftime('%Y-W%W', s.date)";
+    } else if (range === 'monthly') {
+      const d = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+      startDateStr = formatStart(d);
+      groupExpr = "strftime('%Y-%m', s.date)";
+    } else {
+      const d = new Date(now);
+      d.setDate(now.getDate() - 13);
+      startDateStr = formatStart(d);
+      groupExpr = 'DATE(s.date)';
+    }
+
+    const rows = db
+      .prepare(
+        `
+        SELECT
+          ${groupExpr} as period,
+          COALESCE(SUM(si.total_price), 0) as revenue,
+          COALESCE(SUM(COALESCE(si.cost_price, 0) * si.quantity), 0) as cost
+        FROM sale_items si
+        JOIN sales s ON si.sale_id = s.id
+        WHERE COALESCE(s.status, 'completed') != 'refunded'
+          AND s.date >= ?
+        GROUP BY period
+        ORDER BY period ASC
+      `
+      )
+      .all(startDateStr) as Array<{ period: string; revenue: number; cost: number }>;
+
+    let totalRevenue = 0;
+    let totalCost = 0;
+
+    const series = rows.map((row) => {
+      const revenue = Number(row.revenue) || 0;
+      const cost = Number(row.cost) || 0;
+      const profit = revenue - cost;
+      const margin = revenue > 0 && Number.isFinite(profit / revenue)
+        ? Number(((profit / revenue) * 100).toFixed(1))
+        : 0;
+
+      totalRevenue += revenue;
+      totalCost += cost;
+
+      const label =
+        range === 'daily' && row.period.length >= 10
+          ? row.period.slice(5)
+          : row.period;
+
+      return { label, revenue, cost, profit, margin };
+    });
+
+    const netProfit = totalRevenue - totalCost;
+    const marginPercent =
+      totalRevenue > 0 && Number.isFinite(netProfit / totalRevenue)
+        ? Number(((netProfit / totalRevenue) * 100).toFixed(1))
+        : 0;
+
+    return {
+      summary: {
+        totalRevenue,
+        totalCost,
+        netProfit,
+        marginPercent,
+      },
+      series,
+    };
+  }
+
   async exportSalesToCsv(filePath: string, filters?: Record<string, unknown>): Promise<number> {
     const sales = saleRepository.getAllSales(filters);
     const header = '\uFEFFکۆد,بەروار,کۆی گشتی,پارەدان,کاشێر,بارودۆخ,ژمارەی بەرهەم\n';
@@ -527,13 +620,13 @@ export class MaintenanceService implements IMaintenanceService {
   }
 
   async getDatabaseInfo(): Promise<{ size_mb: number; file_path: string; backup_count: number }> {
-    const dbPath = path.resolve(process.cwd(), 'pos_database.db');
+    const dbPath = DatabaseManager.getDatabasePath();
     let sizeMb = 0;
     if (fs.existsSync(dbPath)) {
       const stats = fs.statSync(dbPath);
       sizeMb = Number((stats.size / (1024 * 1024)).toFixed(2));
     }
-    const backupDir = path.resolve(process.cwd(), 'backups');
+    const backupDir = path.join(path.dirname(dbPath), 'backups');
     let backupCount = 0;
     if (fs.existsSync(backupDir)) {
       backupCount = fs.readdirSync(backupDir).filter((f) => f.endsWith('.db')).length;

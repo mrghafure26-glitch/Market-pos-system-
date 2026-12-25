@@ -22,28 +22,36 @@ export const StatCard: React.FC<StatCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`stat-card ${onClick ? 'cursor-pointer hover:border-primary' : ''} ${className}`}
-      style={{
-        borderRight: `4px solid ${accentColor}`,
-      }}
+      className={`stat-card ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
       <div className="flex items-center justify-between">
         <span className="stat-label">{label}</span>
         {icon && (
           <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center neo-inset-sm text-sm"
-            style={{ color: accentColor }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              color: '#FFFFFF',
+            }}
           >
             {icon}
           </div>
         )}
       </div>
-      <div className="stat-value" style={{ color: accentColor }}>
+      <div className="stat-value tabular-nums">
         {value}
       </div>
       {sublabel && (
-        <div className="text-xs text-secondary mt-1 font-semibold flex items-center gap-1">
-          {sublabel}
+        <div
+          className="text-xs mt-1.5 font-medium flex items-center gap-1"
+          style={{ color: '#CBD5E1' }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+            style={{ backgroundColor: accentColor === 'var(--color-primary)' ? '#FFFFFF' : accentColor }}
+          />
+          <span>{sublabel}</span>
         </div>
       )}
     </div>

@@ -26,9 +26,9 @@ export const NeoButton: React.FC<NeoButtonProps> = ({
   else if (variant === 'ghost') variantClass = 'bg-transparent text-secondary hover:bg-surface-hover';
   else if (variant === 'inset') variantClass = 'bg-surface neo-inset-sm text-primary';
 
-  let sizeClass = 'px-4 py-2 text-sm';
-  if (size === 'sm') sizeClass = 'px-2.5 py-1.5 text-xs';
-  else if (size === 'lg') sizeClass = 'px-6 py-3 text-base';
+  let sizeClass = 'px-4 py-2 text-sm min-h-[42px]';
+  if (size === 'sm') sizeClass = 'px-3 py-1.5 text-xs min-h-[40px]';
+  else if (size === 'lg') sizeClass = 'px-6 py-3 text-base min-h-[48px]';
 
   return (
     <button

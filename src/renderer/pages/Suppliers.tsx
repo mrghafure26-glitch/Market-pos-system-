@@ -189,7 +189,7 @@ export const Suppliers: React.FC = () => {
                     <td className="text-xs text-secondary">{s.address || '-'}</td>
                     <td className="text-xs text-secondary font-medium">{s.products || '-'}</td>
                     <td>
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
                         <NeoButton
                           variant="secondary"
                           size="sm"

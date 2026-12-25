@@ -4,6 +4,9 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  ComposedChart,
+  Bar,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -29,9 +32,41 @@ export const Dashboard: React.FC = () => {
   const [topProducts, setTopProducts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Profit & Margin chart state
+  const [profitRange, setProfitRange] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [profitSummary, setProfitSummary] = useState({
+    totalRevenue: 0,
+    totalCost: 0,
+    netProfit: 0,
+    marginPercent: 0,
+  });
+  const [profitSeries, setProfitSeries] = useState<
+    Array<{ label: string; revenue: number; cost: number; profit: number; margin: number }>
+  >([]);
+
   useEffect(() => {
     loadDashboardData();
   }, []);
+
+  useEffect(() => {
+    loadProfitAnalytics(profitRange);
+  }, [profitRange]);
+
+  const loadProfitAnalytics = async (range: 'daily' | 'weekly' | 'monthly') => {
+    try {
+      const api = window.posApi;
+      if (!api?.getProfitAnalytics) return;
+      const res = await api.getProfitAnalytics(range);
+      if (res) {
+        setProfitSummary(
+          res.summary || { totalRevenue: 0, totalCost: 0, netProfit: 0, marginPercent: 0 }
+        );
+        setProfitSeries(Array.isArray(res.series) ? res.series : []);
+      }
+    } catch (err) {
+      console.error('Error loading profit analytics:', err);
+    }
+  };
 
   const loadDashboardData = async () => {
     try {
@@ -64,6 +99,7 @@ export const Dashboard: React.FC = () => {
         api.getProductsStats(),
         api.getDailySalesByRange(sevenDaysAgoStr, todayStr),
         api.getTopSellingProducts(5, monthStartStr, todayStr),
+        loadProfitAnalytics(profitRange),
       ]);
 
       setStats({
@@ -130,7 +166,7 @@ export const Dashboard: React.FC = () => {
           value={formatDinar(stats.todayTotal)}
           sublabel={
             <>
-              ژمارەی وەسڵەکان: <span className="font-black text-text mr-1">{stats.todayCount}</span>
+              ژمارەی وەسڵەکان: <span className="font-black text-white mr-1 tabular-nums">{stats.todayCount}</span>
             </>
           }
           icon="📅"
@@ -143,11 +179,11 @@ export const Dashboard: React.FC = () => {
           value={formatDinar(stats.weekTotal)}
           sublabel={
             <>
-              ژمارەی وەسڵەکان: <span className="font-black text-text mr-1">{stats.weekCount}</span>
+              ژمارەی وەسڵەکان: <span className="font-black text-white mr-1 tabular-nums">{stats.weekCount}</span>
             </>
           }
           icon="📆"
-          accentColor="#2563EB"
+          accentColor="#94A3B8"
         />
 
         {/* This Month */}
@@ -156,11 +192,11 @@ export const Dashboard: React.FC = () => {
           value={formatDinar(stats.monthTotal)}
           sublabel={
             <>
-              ژمارەی وەسڵەکان: <span className="font-black text-text mr-1">{stats.monthCount}</span>
+              ژمارەی وەسڵەکان: <span className="font-black text-white mr-1 tabular-nums">{stats.monthCount}</span>
             </>
           }
           icon="💰"
-          accentColor="var(--color-success)"
+          accentColor="#22C55E"
         />
 
         {/* Total Products */}
@@ -217,28 +253,28 @@ export const Dashboard: React.FC = () => {
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6759E8" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#6759E8" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#0F172A" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#0F172A" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D5DBE5" />
-                  <XAxis dataKey="date" stroke="#8E9BAE" fontSize={11} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis dataKey="date" stroke="#64748B" fontSize={11} tickLine={false} />
                   <YAxis
-                    stroke="#8E9BAE"
+                    stroke="#64748B"
                     fontSize={11}
                     tickLine={false}
                     tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#E9EDF4',
-                      borderRadius: '12px',
-                      border: '1px solid #D5DBE5',
-                      boxShadow: '4px 4px 10px #C5CCD6, -4px -4px 10px #FFFFFF',
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: '10px',
+                      border: '1px solid #E2E8F0',
+                      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
                       fontSize: '12px',
                       direction: 'rtl',
                       fontWeight: 'bold',
-                      color: '#263247',
+                      color: '#0F172A',
                     }}
                     formatter={(val: any) => [formatDinar(val), 'فرۆش']}
                     labelFormatter={(label) => `بەروار: ${label}`}
@@ -246,8 +282,8 @@ export const Dashboard: React.FC = () => {
                   <Area
                     type="monotone"
                     dataKey="total"
-                    stroke="#6759E8"
-                    strokeWidth={3}
+                    stroke="#0F172A"
+                    strokeWidth={2.5}
                     fillOpacity={1}
                     fill="url(#salesGrad)"
                   />
@@ -313,6 +349,135 @@ export const Dashboard: React.FC = () => {
           </div>
         </NeoCard>
       </div>
+
+      {/* Profit & Profit Margin (%) Analytics Card */}
+      <NeoCard className="p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl neo-inset-sm flex items-center justify-center text-primary text-sm font-bold">
+              💹
+            </span>
+            <div>
+              <h3 className="text-base font-bold text-text">قازانج و ڕێژەی قازانج (Profit &amp; Margin %)</h3>
+              <span className="text-xs text-secondary font-medium">
+                داهات، تێچووی کڕین و قازانجی خاوێن بەپێی کات
+              </span>
+            </div>
+          </div>
+
+          <div className="segmented-control">
+            {[
+              { id: 'daily', label: 'ڕۆژانە' },
+              { id: 'weekly', label: 'هەفتانە' },
+              { id: 'monthly', label: 'مانگانە' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setProfitRange(tab.id as 'daily' | 'weekly' | 'monthly')}
+                className={`segmented-tab ${
+                  profitRange === tab.id ? 'segmented-tab-active' : ''
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Compact Summary KPIs */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+          <div className="p-3.5 rounded-xl neo-card-inset">
+            <div className="text-[11px] font-bold text-secondary">کۆی داهات (Revenue)</div>
+            <div className="text-base font-black text-text mt-1 tabular-nums">
+              {formatDinar(profitSummary.totalRevenue)}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl neo-card-inset">
+            <div className="text-[11px] font-bold text-secondary">کۆی تێچوو (Cost)</div>
+            <div className="text-base font-black text-secondary mt-1 tabular-nums">
+              {formatDinar(profitSummary.totalCost)}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl dark-summary-card">
+            <div className="text-[11px] font-bold" style={{ color: '#CBD5E1' }}>
+              قازانجی خاوێن (Net Profit)
+            </div>
+            <div className="text-base font-black text-white mt-1 tabular-nums">
+              {formatDinar(profitSummary.netProfit)}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl dark-summary-card">
+            <div className="text-[11px] font-bold" style={{ color: '#CBD5E1' }}>
+              ڕێژەی قازانج (Margin %)
+            </div>
+            <div className="text-base font-black text-white mt-1 tabular-nums" dir="ltr">
+              {profitSummary.marginPercent}%
+            </div>
+          </div>
+        </div>
+
+        {/* Responsive Profit & Margin Chart */}
+        <div className="h-64 w-full">
+          {profitSeries.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={profitSeries} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <XAxis dataKey="label" stroke="#64748B" fontSize={11} tickLine={false} />
+                <YAxis
+                  yAxisId="profit"
+                  stroke="#64748B"
+                  fontSize={11}
+                  tickLine={false}
+                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+                />
+                <YAxis
+                  yAxisId="margin"
+                  orientation="right"
+                  stroke="#15803D"
+                  fontSize={11}
+                  tickLine={false}
+                  domain={[0, 100]}
+                  tickFormatter={(v) => `${v}%`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: '10px',
+                    border: '1px solid #E2E8F0',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+                    fontSize: '12px',
+                    direction: 'rtl',
+                    fontWeight: 'bold',
+                    color: '#0F172A',
+                  }}
+                  formatter={(value: any, name: string) => {
+                    if (name === 'margin') return [`${value}%`, 'ڕێژەی قازانج'];
+                    return [formatDinar(value), 'قازانج'];
+                  }}
+                  labelFormatter={(label) => `ماوە: ${label}`}
+                />
+                <Bar yAxisId="profit" dataKey="profit" fill="#0F172A" radius={[6, 6, 0, 0]} />
+                <Line
+                  yAxisId="margin"
+                  type="monotone"
+                  dataKey="margin"
+                  stroke="#15803D"
+                  strokeWidth={2.5}
+                  dot={{ r: 3, fill: '#15803D' }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center text-muted text-sm font-semibold">
+              هیچ داتایەکی فرۆشتن نییە بۆ هەژمارکردنی قازانج
+            </div>
+          )}
+        </div>
+      </NeoCard>
     </div>
   );
 };

@@ -1,0 +1,88 @@
+name: Release Windows POS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build renderer, main, and preload bundles
+        run: npm run build
+
+      - name: Package Windows NSIS installer and Portable executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx electron-builder --win --x64 --publish never
+
+      - name: Collect release assets
+        id: collect
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $releaseDir = "release/$version"
+          Write-Host "Inspecting release directory: $releaseDir"
+          Get-ChildItem -Path $releaseDir -File | Format-Table Name, Length
+          "release_dir=$releaseDir" >> $env:GITHUB_OUTPUT
+
+          $required = @(
+            (Get-ChildItem -Path $releaseDir -Filter "*Setup*.exe"),
+            (Get-ChildItem -Path $releaseDir -Filter "*portable*.exe"),
+            (Get-ChildItem -Path $releaseDir -Filter "*.blockmap"),
+            (Get-ChildItem -Path $releaseDir -Filter "latest.yml")
+          )
+          foreach ($group in $required) {
+            if (-not $group -or $group.Count -eq 0) {
+              throw "Missing expected release artifact in $releaseDir"
+            }
+          }
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-pos-windows-release
+          path: |
+            ${{ steps.collect.outputs.release_dir }}/*Setup*.exe
+            ${{ steps.collect.outputs.release_dir }}/*portable*.exe
+            ${{ steps.collect.outputs.release_dir }}/*.blockmap
+            ${{ steps.collect.outputs.release_dir }}/latest.yml
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            ${{ steps.collect.outputs.release_dir }}/*Setup*.exe
+            ${{ steps.collect.outputs.release_dir }}/*portable*.exe
+            ${{ steps.collect.outputs.release_dir }}/*.blockmap
+            ${{ steps.collect.outputs.release_dir }}/latest.yml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

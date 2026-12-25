@@ -24,7 +24,7 @@ export const NeoInput = forwardRef<HTMLInputElement, NeoInputProps>(
           )}
           <input
             ref={ref}
-            className={`neo-input ${icon ? 'pr-9' : ''} ${
+            className={`neo-input ${icon ? 'pr-10' : ''} ${
               error ? 'border-danger focus:border-danger' : ''
             } ${className}`}
             {...props}

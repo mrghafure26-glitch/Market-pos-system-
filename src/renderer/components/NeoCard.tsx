@@ -20,7 +20,7 @@ export const NeoCard: React.FC<NeoCardProps> = ({
 
   return (
     <div
-      className={`bg-surface rounded-2xl border border-[rgba(255,255,255,0.7)] ${shadowClass} ${className}`}
+      className={`bg-surface rounded-2xl border border-border ${shadowClass} ${className}`}
       {...props}
     >
       {children}

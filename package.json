@@ -1,12 +1,17 @@
 {
   "name": "market-pos-system",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Offline-first Kurdish retail Point of Sale (POS) desktop application",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "dev": "vite",
     "start": "electron .",
     "build": "tsc && vite build",
+    "package:win": "npm run build && electron-builder --win --x64",
+    "package:portable": "npm run build && electron-builder --win portable --x64",
+    "package:setup": "npm run build && electron-builder --win nsis --x64",
+    "package:nsis": "npm run build && electron-builder --win nsis --x64",
+    "build:exe": "npm run build && electron-builder --win --x64",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
@@ -14,6 +19,7 @@
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^1.16.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -42,5 +48,60 @@
     "better-sqlite3@11.10.0": true,
     "esbuild@0.25.12": true,
     "electron@34.2.0": true
+  },
+  "build": {
+    "appId": "com.marketpos.system",
+    "productName": "Market POS System",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**"
+    ],
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release/${version}",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Market POS System",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "${productName}-Setup-${version}-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable-x64.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mrghafure26-glitch",
+        "repo": "Market-pos-system-",
+        "releaseType": "release"
+      }
+    ]
   }
 }

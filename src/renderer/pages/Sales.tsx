@@ -5,6 +5,7 @@ import { formatDinar } from '../utils/formatters';
 import {
   NeoButton,
   NeoModal,
+  ReceiptTemplate,
 } from '../components';
 
 export const Sales: React.FC = () => {
@@ -39,6 +40,8 @@ export const Sales: React.FC = () => {
   // UI feedback & modals
   const [errorMessage, setErrorMessage] = useState('');
   const [successReceipt, setSuccessReceipt] = useState<{ saleId: number; text?: string } | null>(null);
+  const [isPrintingReceipt, setIsPrintingReceipt] = useState(false);
+  const [printError, setPrintError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
   // Always keep focus on barcode input
@@ -150,6 +153,7 @@ export const Sales: React.FC = () => {
 
       // Generate receipt
       const receiptRes = await window.posApi.printReceipt(saleId);
+      setPrintError('');
       setSuccessReceipt({ saleId, text: receiptRes.receiptText });
       clearActiveCart();
       setIsDebtMode(false);
@@ -160,11 +164,42 @@ export const Sales: React.FC = () => {
     }
   };
 
+  const handlePrintReceipt = async () => {
+    setPrintError('');
+    if (window.electronPrint?.printSilent) {
+      let deviceName: string | undefined;
+      try {
+        deviceName = localStorage.getItem('pos_printer_name') || undefined;
+      } catch {
+        deviceName = undefined;
+      }
+
+      try {
+        setIsPrintingReceipt(true);
+        const res = await window.electronPrint.printSilent({
+          silent: true,
+          deviceName,
+        });
+        if (!res.success) {
+          setPrintError(
+            res.error || 'چاپکردنی خۆکار سەرکەوتوو نەبوو. تکایە چاپکەرەکە بپشکنە.'
+          );
+        }
+      } catch (err: any) {
+        setPrintError(err?.message || 'هەڵەیەک ڕوویدا لە کاتی چاپکردن.');
+      } finally {
+        setIsPrintingReceipt(false);
+      }
+    } else {
+      window.print();
+    }
+  };
+
   return (
-    <div className="h-[calc(100vh-112px)] flex flex-col gap-4">
+    <div className="lg:h-full min-h-0 flex flex-col gap-4">
       {/* 3 Carts Selector Tabs */}
-      <div className="flex items-center justify-between bg-surface p-2 rounded-2xl neo-raised-sm border border-[rgba(255,255,255,0.7)]">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-2.5 rounded-2xl neo-raised-sm border border-border">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {[0, 1, 2].map((idx) => {
             const count = carts[idx].reduce((sum, i) => sum + i.quantity, 0);
             const total = carts[idx].reduce((sum, i) => sum + i.total, 0);
@@ -180,7 +215,7 @@ export const Sales: React.FC = () => {
                 }}
                 className={`flex items-center gap-2.5 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                   isActive
-                    ? 'neo-inset text-primary border-2 border-primary shadow-[inset_2px_2px_4px_#C5CCD6,inset_-2px_-2px_4px_#FFFFFF]'
+                    ? 'bg-primary text-white shadow-[0_2px_6px_rgba(15,23,42,0.18)]'
                     : 'neo-raised-xs text-secondary hover:text-text hover:bg-surface-hover'
                 }`}
               >
@@ -188,10 +223,10 @@ export const Sales: React.FC = () => {
                 <span>سەبەتەی {idx + 1}</span>
                 {count > 0 && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums ${
                       isActive
-                        ? 'neo-raised-xs bg-primary text-white'
-                        : 'neo-inset-sm text-primary'
+                        ? 'bg-white text-text'
+                        : 'neo-inset-sm text-text'
                     }`}
                   >
                     {count} ({formatDinar(total)})
@@ -218,34 +253,34 @@ export const Sales: React.FC = () => {
       {/* Main POS Register Layout: Left (Cart table) | Right (Checkout & scanner) */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-4 min-h-0">
         {/* Left: Cart Items Table (2 cols) */}
-        <div className="lg:col-span-2 bg-surface rounded-2xl neo-raised border border-[rgba(255,255,255,0.7)] flex flex-col overflow-hidden">
+        <div className="lg:col-span-2 bg-surface rounded-2xl neo-raised border border-border flex flex-col overflow-hidden">
           {/* Barcode scanner & search bar header */}
           <div className="p-3.5 bg-surface border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {/* Barcode fast scanner form */}
-            <form onSubmit={handleBarcodeSubmit} className="flex-1 flex gap-2">
-              <div className="relative flex-1">
+            <form onSubmit={handleBarcodeSubmit} className="flex-1 flex items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
                 <input
                   ref={barcodeInputRef}
                   type="text"
                   placeholder="سکانی بارکۆد یان نووسینی کۆد..."
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
-                  className="neo-input font-mono text-left font-bold py-2 text-sm"
+                  className="neo-input font-mono text-left font-bold text-sm"
                 />
               </div>
-              <NeoButton type="submit" variant="primary" size="sm" icon="➕">
+              <NeoButton type="submit" variant="primary" size="md" icon="➕">
                 زیادبکە
               </NeoButton>
             </form>
 
             {/* Quick search input */}
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <input
                 type="text"
                 placeholder="گەڕانی خێرا بەپێی ناو..."
                 value={searchQuery}
                 onChange={handleSearchChange}
-                className="neo-input py-2 text-sm"
+                className="neo-input text-sm"
               />
               {isSearching && searchResults.length > 0 && (
                 <div className="absolute top-12 right-0 left-0 bg-surface border border-border rounded-2xl neo-raised-lg z-30 max-h-60 overflow-y-auto divide-y divide-border p-1">
@@ -360,7 +395,7 @@ export const Sales: React.FC = () => {
         </div>
 
         {/* Right: Checkout & Total Card (1 col) */}
-        <div className="bg-surface rounded-2xl neo-raised border border-[rgba(255,255,255,0.7)] p-5 flex flex-col justify-between">
+        <div className="bg-surface rounded-2xl neo-raised border border-border p-5 flex flex-col justify-between">
           <div className="space-y-4">
             <h3 className="font-black text-base text-text pb-2 border-b border-border flex items-center gap-2">
               <span>💳</span>
@@ -368,12 +403,12 @@ export const Sales: React.FC = () => {
             </h3>
 
             {/* Grand Total display card */}
-            <div className="p-4 rounded-2xl neo-inset border border-[rgba(255,255,255,0.4)] text-center bg-surface">
-              <div className="text-xs text-primary font-bold">کۆی گشتی بۆ پارەدان</div>
-              <div className="text-3xl font-black text-primary mt-1 tracking-tight">
+            <div className="p-4 rounded-2xl dark-summary-card text-center">
+              <div className="text-xs font-semibold" style={{ color: '#CBD5E1' }}>کۆی گشتی بۆ پارەدان</div>
+              <div className="text-3xl font-black text-white mt-1 tracking-tight tabular-nums">
                 {formatDinar(grandTotal)}
               </div>
-              <div className="text-xs text-secondary mt-1 font-semibold">
+              <div className="text-xs mt-1 font-medium tabular-nums" style={{ color: '#CBD5E1' }}>
                 کۆی دانەکان: {activeItems.reduce((s, i) => s + i.quantity, 0)} دانە
               </div>
             </div>
@@ -389,8 +424,8 @@ export const Sales: React.FC = () => {
                   onClick={() => setPaymentMethod('cash')}
                   className={`py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
                     paymentMethod === 'cash'
-                      ? 'neo-inset text-success border-2 border-success font-black shadow-[inset_2px_2px_4px_#C5CCD6,inset_-2px_-2px_4px_#FFFFFF]'
-                      : 'neo-raised-xs text-secondary hover:text-text'
+                      ? 'bg-primary text-white shadow-[0_2px_6px_rgba(15,23,42,0.18)] font-black'
+                      : 'neo-raised-xs text-secondary hover:text-text hover:bg-surface-hover'
                   }`}
                 >
                   <span>💵</span>
@@ -401,8 +436,8 @@ export const Sales: React.FC = () => {
                   onClick={() => setPaymentMethod('card')}
                   className={`py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
                     paymentMethod === 'card'
-                      ? 'neo-inset text-primary border-2 border-primary font-black shadow-[inset_2px_2px_4px_#C5CCD6,inset_-2px_-2px_4px_#FFFFFF]'
-                      : 'neo-raised-xs text-secondary hover:text-text'
+                      ? 'bg-primary text-white shadow-[0_2px_6px_rgba(15,23,42,0.18)] font-black'
+                      : 'neo-raised-xs text-secondary hover:text-text hover:bg-surface-hover'
                   }`}
                 >
                   <span>💳</span>
@@ -462,6 +497,7 @@ export const Sales: React.FC = () => {
         isOpen={Boolean(successReceipt)}
         onClose={() => {
           setSuccessReceipt(null);
+          setPrintError('');
           barcodeInputRef.current?.focus();
         }}
         title="فرۆشتن بە سەرکەوتوویی تەواوبوو!"
@@ -471,7 +507,8 @@ export const Sales: React.FC = () => {
           <>
             <NeoButton
               variant="secondary"
-              onClick={() => window.print()}
+              onClick={handlePrintReceipt}
+              loading={isPrintingReceipt}
               icon="🖨️"
             >
               چاپکردنی وەسڵ
@@ -480,6 +517,7 @@ export const Sales: React.FC = () => {
               variant="primary"
               onClick={() => {
                 setSuccessReceipt(null);
+                setPrintError('');
                 barcodeInputRef.current?.focus();
               }}
             >
@@ -497,9 +535,25 @@ export const Sales: React.FC = () => {
           </h4>
         </div>
 
-        {successReceipt?.text && (
-          <div className="neo-inset p-3 rounded-xl font-mono text-xs whitespace-pre-wrap max-h-56 overflow-y-auto leading-relaxed text-text bg-surface border border-border">
-            {successReceipt.text}
+        {printError && (
+          <div className="mb-3 p-3 bg-danger-soft text-danger font-bold text-xs rounded-xl border border-danger flex items-center justify-between gap-2">
+            <span>⚠️ {printError}</span>
+            <button
+              type="button"
+              onClick={() => setPrintError('')}
+              className="text-danger hover:text-danger-hover font-bold text-sm"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {successReceipt && (
+          <div className="max-h-[60vh] overflow-y-auto py-1">
+            <ReceiptTemplate
+              saleId={successReceipt.saleId}
+              receiptText={successReceipt.text}
+            />
           </div>
         )}
       </NeoModal>

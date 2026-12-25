@@ -16,6 +16,7 @@ export const IPC_CHANNELS = {
   PRODUCTS_DELETE: 'products:delete',
   PRODUCTS_CHECK_BARCODE: 'products:check-barcode',
   PRODUCTS_GET_STATS: 'products:get-stats',
+  PRODUCTS_RESTOCK: 'products:restock',
 
   // Sales
   SALES_PROCESS: 'sales:process',
@@ -60,6 +61,7 @@ export const IPC_CHANNELS = {
   REPORTS_GET_CATEGORY_STATS: 'reports:get-category-stats',
   REPORTS_GET_RETURNS_STATS: 'reports:get-returns-stats',
   REPORTS_GET_INVENTORY_VALUE: 'reports:get-inventory-value',
+  REPORTS_GET_PROFIT_ANALYTICS: 'reports:get-profit-analytics',
   REPORTS_EXPORT_CSV: 'reports:export-csv',
 
   // Dashboard
@@ -74,6 +76,16 @@ export const IPC_CHANNELS = {
   SETTINGS_BACKUP_DB: 'settings:backup-db',
   SETTINGS_VACUUM_DB: 'settings:vacuum-db',
   SETTINGS_GET_DB_INFO: 'settings:get-db-info',
+  DB_EXPORT: 'db:export',
+  DB_IMPORT: 'db:import',
+  DB_RELAUNCH: 'db:relaunch',
+
+  // Auto-updater
+  UPDATER_GET_INFO: 'updater:get-info',
+  UPDATER_CHECK: 'updater:check',
+  UPDATER_DOWNLOAD: 'updater:download',
+  UPDATER_INSTALL: 'updater:install',
+  UPDATER_STATUS: 'updater:status',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

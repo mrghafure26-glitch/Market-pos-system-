@@ -16,7 +16,7 @@ import {
   PageHeader,
 } from '../components';
 
-const COLORS = ['#6759E8', '#2563EB', '#16865C', '#D88B16', '#EC4899', '#6366F1'];
+const COLORS = ['#0F172A', '#334155', '#64748B', '#15803D', '#B45309', '#475569'];
 
 export const Reports: React.FC = () => {
   const [rangePreset, setRangePreset] = useState<'today' | 'week' | 'month' | '3month' | 'custom'>('month');
@@ -136,7 +136,7 @@ export const Reports: React.FC = () => {
       {/* Date Range Selector Bar */}
       <NeoCard className="p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3.5">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="segmented-control flex-wrap">
             {[
               { id: 'today', label: 'ئەمڕۆ' },
               { id: 'week', label: 'ئەم هەفتەیە' },
@@ -148,10 +148,8 @@ export const Reports: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => applyPreset(item.id as any)}
-                className={`py-1.5 px-3.5 rounded-xl text-xs font-bold transition-all ${
-                  rangePreset === item.id
-                    ? 'neo-inset text-primary border border-primary shadow-[inset_2px_2px_4px_#C5CCD6,inset_-2px_-2px_4px_#FFFFFF]'
-                    : 'neo-raised-xs text-secondary hover:text-text hover:bg-surface-hover'
+                className={`segmented-tab ${
+                  rangePreset === item.id ? 'segmented-tab-active' : ''
                 }`}
               >
                 {item.label}
@@ -232,29 +230,29 @@ export const Reports: React.FC = () => {
             {dailySeries.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dailySeries}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D5DBE5" />
-                  <XAxis dataKey="date" stroke="#8E9BAE" fontSize={11} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis dataKey="date" stroke="#64748B" fontSize={11} tickLine={false} />
                   <YAxis
-                    stroke="#8E9BAE"
+                    stroke="#64748B"
                     fontSize={11}
                     tickLine={false}
                     tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#E9EDF4',
-                      borderRadius: '12px',
-                      border: '1px solid #D5DBE5',
-                      boxShadow: '4px 4px 10px #C5CCD6, -4px -4px 10px #FFFFFF',
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: '10px',
+                      border: '1px solid #E2E8F0',
+                      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
                       fontSize: '12px',
                       direction: 'rtl',
                       fontWeight: 'bold',
-                      color: '#263247',
+                      color: '#0F172A',
                     }}
                     formatter={(val: any) => [formatDinar(val), 'فرۆش']}
                     labelFormatter={(label) => `بەروار: ${label}`}
                   />
-                  <Bar dataKey="total" fill="#6759E8" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="total" fill="#0F172A" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (

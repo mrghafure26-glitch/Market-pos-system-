@@ -13,6 +13,10 @@ export const ProductInputSchema = z.object({
     .trim()
     .regex(/^\d{6,20}$/, 'هەڵە: بارکۆد دەبێت تەنها ژمارە بێت (٦ بۆ ٢٠ ژمارە)'),
   price: z.number().positive('هەڵە: تکایە نرخێکی دروست بنووسە'),
+  cost_price: z
+    .number()
+    .min(0, 'هەڵە: نرخی جوملە نابێت کەمتر بێت لە ٠')
+    .default(0),
   quantity: z
     .number()
     .int('هەڵە: بڕ دەبێت ژمارەیەکی پۆزەتیڤ بێت')
@@ -25,6 +29,13 @@ export const ProductInputSchema = z.object({
   ),
 });
 export type ProductInput = z.infer<typeof ProductInputSchema>;
+
+export const RestockProductSchema = z.object({
+  id: z.number().int().positive('هەڵە: بەرهەم دیاری نەکراوە'),
+  addedQty: z.number().int('هەڵە: بڕ دەبێت ژمارەیەکی تەواو بێت').positive('هەڵە: بڕی زیادکراو دەبێت لە ٠ زیاتر بێت'),
+  newCostPrice: z.number().min(0, 'هەڵە: نرخی جوملە نابێت کەمتر بێت لە ٠').optional(),
+});
+export type RestockProductInput = z.infer<typeof RestockProductSchema>;
 
 export const CartItemSchema = z.object({
   product_id: z.number().int().positive(),

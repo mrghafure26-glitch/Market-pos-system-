@@ -28,7 +28,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         onChange={onChange}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="neo-input pr-10 pl-9 py-2 text-sm w-full"
+        className="neo-input pr-10 pl-10 text-sm w-full"
       />
       {value && onClear && (
         <button

@@ -14,15 +14,16 @@ export interface IProductRepository {
   findById(id: number): Product | null;
   findByBarcode(barcode: string): Product | null;
   checkBarcodeExists(barcode: string, excludeId?: number): boolean;
-  create(name: string, barcode: string, price: number, quantity: number, category: string): number;
-  update(id: number, name: string, barcode: string, price: number, quantity: number, category: string): void;
+  create(name: string, barcode: string, price: number, quantity: number, category: string, costPrice?: number): number;
+  update(id: number, name: string, barcode: string, price: number, quantity: number, category: string, costPrice?: number): void;
+  restock(id: number, addedQty: number, newCostPrice?: number): Product | null;
   delete(id: number): void;
   getStats(lowStockThreshold: number): { total_count: number; low_stock_count: number; total_value: number };
 }
 
 export interface ISaleRepository {
   createSaleHeader(date: string, total: number, userId: number, paymentMethod: string): number;
-  createSaleItem(saleId: number, productId: number, productName: string, quantity: number, unitPrice: number, totalPrice: number): void;
+  createSaleItem(saleId: number, productId: number, productName: string, quantity: number, unitPrice: number, totalPrice: number, costPrice?: number): void;
   decrementProductStock(productId: number, quantity: number): void;
   incrementProductStock(productId: number, quantity: number): void;
   getSaleById(saleId: number): Sale | null;

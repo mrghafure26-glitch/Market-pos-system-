@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import NeoButton from './NeoButton';
 
 export interface NeoModalProps {
@@ -20,14 +20,43 @@ export const NeoModal: React.FC<NeoModalProps> = ({
   footer,
   maxWidth = 'md',
 }) => {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
+    if (!isOpen) return;
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+
+    const raf = requestAnimationFrame(() => {
+      const container = modalRef.current;
+      if (!container) return;
+      if (!container.contains(document.activeElement)) {
+        const preferred = container.querySelector<HTMLElement>(
+          'input:not([disabled]), textarea:not([disabled]), select:not([disabled])'
+        );
+        preferred?.focus();
+      }
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.pointerEvents = '';
+      document.documentElement.style.pointerEvents = '';
+      document.getElementById('root')?.removeAttribute('inert');
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        requestAnimationFrame(() => prev.focus());
+      }
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -39,9 +68,14 @@ export const NeoModal: React.FC<NeoModalProps> = ({
   else if (maxWidth === '2xl') widthClass = 'max-w-2xl';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className={`w-full ${widthClass} bg-surface rounded-3xl neo-raised-lg border border-[rgba(255,255,255,0.8)] overflow-hidden flex flex-col max-h-[90vh]`}
+        ref={modalRef}
+        className={`w-full ${widthClass} bg-surface rounded-2xl neo-raised-lg border border-border overflow-hidden flex flex-col max-h-[90vh]`}
         dir="rtl"
       >
         {/* Modal Header */}
@@ -70,7 +104,7 @@ export const NeoModal: React.FC<NeoModalProps> = ({
 
         {/* Modal Footer */}
         {footer && (
-          <div className="px-6 py-4 bg-[#E2E8F0] border-t border-border flex items-center justify-end gap-3">
+          <div className="px-6 py-4 bg-surface-hover border-t border-border flex items-center justify-end gap-3">
             {footer}
           </div>
         )}

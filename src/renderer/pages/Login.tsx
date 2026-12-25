@@ -49,11 +49,11 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       dir="rtl"
     >
       <div className="w-full max-w-md animate-fade-in">
-        {/* Soft Neumorphic Login Card */}
-        <NeoCard variant="raised-lg" className="p-8 sm:p-10 border border-[rgba(255,255,255,0.8)]">
+        {/* Minimalist Login Card */}
+        <NeoCard variant="raised-lg" className="p-8 sm:p-10 border border-border">
           {/* Brand Header */}
           <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-3xl neo-raised flex items-center justify-center text-primary text-3xl mx-auto mb-4 border border-[rgba(255,255,255,0.9)]">
+            <div className="w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center text-3xl mx-auto mb-4 shadow-[0_4px_12px_rgba(15,23,42,0.18)]">
               🛒
             </div>
             <h1 className="text-2xl font-black text-text tracking-tight">
@@ -136,7 +136,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           {/* Footer Branding */}
           <div className="mt-6 text-center">
             <span className="text-[11px] font-semibold text-muted">
-              © Market POS System • Neumorphism Edition
+              © Market POS System
             </span>
           </div>
         </NeoCard>

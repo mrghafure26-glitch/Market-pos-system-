@@ -28,11 +28,30 @@ export interface IDebtService {
   recordTransaction(input: DebtTransactionInput): Promise<{ success: boolean; id?: number; error?: string }>;
 }
 
+export interface ProfitAnalyticsPoint {
+  label: string;
+  revenue: number;
+  cost: number;
+  profit: number;
+  margin: number;
+}
+
+export interface ProfitAnalyticsResult {
+  summary: {
+    totalRevenue: number;
+    totalCost: number;
+    netProfit: number;
+    marginPercent: number;
+  };
+  series: ProfitAnalyticsPoint[];
+}
+
 export interface IReportService {
   getSalesStats(startDate?: string, endDate?: string): Promise<any>;
   getDailySalesSeries(startDate: string, endDate: string): Promise<any[]>;
   getTopSellingProducts(limit?: number, startDate?: string, endDate?: string): Promise<any[]>;
   getCategoryStats(startDate?: string, endDate?: string): Promise<any[]>;
+  getProfitAnalytics(range: 'daily' | 'weekly' | 'monthly'): Promise<ProfitAnalyticsResult>;
   exportSalesToCsv(filePath: string, filters?: Record<string, unknown>): Promise<number>;
 }
 

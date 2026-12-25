@@ -7,3 +7,4 @@ export * from './StatCard';
 export * from './NeoModal';
 export * from './PageHeader';
 export * from './SearchBar';
+export * from './ReceiptTemplate';
